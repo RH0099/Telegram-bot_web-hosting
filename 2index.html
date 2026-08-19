@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Execution Hub & Telegram Automation</title>
+    
+    <!-- Icons & Fonts -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/ace.js"></script>
+
+    <style>
+        :root {
+            --bg-base: #0b0f19;
+            --bg-surface: #131b2e;
+            --bg-card: #182238;
+            --border: #23314d;
+            --border-hover: #38bdf8;
+            --primary: #38bdf8;
+            --primary-glow: rgba(56, 189, 248, 0.25);
+            --accent-green: #10b981;
+            --accent-red: #f43f5e;
+            --accent-purple: #8b5cf6;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background-color: var(--bg-base); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* Top Bar Navigation */
+        header { 
+            background: rgba(19, 27, 46, 0.8); 
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border); 
+            padding: 12px 24px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            z-index: 10;
+        }
+        .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 1.15rem; color: #fff; letter-spacing: -0.3px; }
+        .brand-icon {
+            width: 38px; height: 38px; border-radius: 10px;
+            background: linear-gradient(135deg, var(--primary), var(--accent-purple));
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 15px var(--primary-glow);
+        }
+        .status-badge { 
+            display: flex; align-items: center; gap: 8px; font-size: 0.8rem; background: var(--bg-card); 
+            padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border); font-weight: 600;
+        }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
+
+        /* Workspace Grid */
+        .workspace { display: flex; flex: 1; height: calc(100vh - 63px); }
+
+        /* Sidebar Design */
+        .sidebar { 
+            width: 320px; background: var(--bg-surface); border-right: 1px solid var(--border); 
+            padding: 20px; display: flex; flex-direction: column; gap: 24px; overflow-y: auto;
+        }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .section-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); font-weight: 800; }
+
+        .drop-card { 
+            border: 2px dashed var(--border); border-radius: 12px; padding: 22px; text-align: center; 
+            cursor: pointer; transition: all 0.3s ease; background: rgba(255,255,255,0.01); 
+        }
+        .drop-card:hover { border-color: var(--primary); background: rgba(56, 189, 248, 0.03); transform: translateY(-2px); }
+        .drop-card i { font-size: 2.2rem; color: var(--primary); margin-bottom: 10px; filter: drop-shadow(0 0 8px var(--primary-glow)); }
+
+        /* File Explorer Items with Remove Option */
+        .file-tree { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+        .file-item { 
+            padding: 8px 12px; font-size: 0.85rem; border-radius: 8px; cursor: pointer; 
+            display: flex; align-items: center; justify-content: space-between; border: 1px solid transparent; transition: all 0.2s;
+            color: var(--text-muted);
+        }
+        .file-item:hover { background: var(--bg-card); color: var(--text-main); }
+        .file-item.active { background: var(--bg-card); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+        .file-info { display: flex; align-items: center; gap: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .btn-remove { color: var(--text-muted); opacity: 0; transition: 0.2s; padding: 4px 6px; border-radius: 4px; }
+        .file-item:hover .btn-remove { opacity: 1; }
+        .btn-remove:hover { color: var(--accent-red); background: rgba(244, 63, 94, 0.15); }
+
+        /* Main Workspace & Tabs */
+        .main-panel { flex: 1; display: flex; flex-direction: column; background: var(--bg-base); }
+        
+        .tab-bar { background: var(--bg-surface); border-bottom: 1px solid var(--border); display: flex; gap: 4px; padding: 0 16px; }
+        .tab-btn { 
+            padding: 14px 20px; background: transparent; border: none; color: var(--text-muted); 
+            font-size: 0.85rem; font-weight: 700; cursor: pointer; border-bottom: 2px solid transparent; 
+            display: flex; align-items: center; gap: 8px; transition: all 0.2s;
+        }
+        .tab-btn:hover { color: var(--text-main); }
+        .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: rgba(56, 189, 248, 0.05); }
+
+        .content-area { flex: 1; position: relative; }
+        .tab-content { display: none; width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
+        .tab-content.active { display: flex; flex-direction: column; }
+
+        /* Code Editor Control Bar */
+        .editor-actions {
+            background: var(--bg-surface); padding: 8px 16px; border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        #editor { width: 100%; flex: 1; font-family: 'Fira Code', monospace; }
+
+        /* Frame Preview */
+        #webFrame { width: 100%; height: 100%; border: none; background: #fff; }
+
+        /* Form UI & Cards */
+        .dashboard-container { padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+        .card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px; box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+        .card-title { font-size: 1rem; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 10px; }
+        
+        .input-group { margin-bottom: 16px; }
+        .input-group label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; }
+        input, select, textarea { 
+            width: 100%; padding: 12px 14px; background: var(--bg-base); border: 1px solid var(--border); 
+            border-radius: 8px; color: #fff; font-size: 0.9rem; transition: 0.2s;
+        }
+        input:focus, textarea:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 10px var(--primary-glow); }
+
+        /* Custom Button Component */
+        .btn { 
+            background: var(--primary); color: #040812; border: none; padding: 10px 18px; 
+            border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; 
+            display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;
+        }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-green { background: var(--accent-green); color: #fff; }
+        .btn-red { background: var(--accent-red); color: #fff; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-main); }
+        .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+
+        /* Terminal Display */
+        .terminal-log { 
+            background: #050811; color: var(--primary); padding: 16px; border-radius: 8px; 
+            font-family: 'Fira Code', monospace; font-size: 0.82rem; height: 160px; overflow-y: auto; 
+            border: 1px solid var(--border); line-height: 1.6;
+        }
+
+        /* Poll Dynamic Options */
+        .poll-option-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">
+            <div class="brand-icon"><i class="fa-solid fa-code-branch" style="color: #000;"></i></div>
+            <span>Cloud Execution Hub</span>
+        </div>
+        <div class="status-badge">
+            <div class="status-dot"></div>
+            <span>Client Engine Active</span>
+        </div>
+    </header>
+
+    <div class="workspace">
+        
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div>
+                <div class="section-header">
+                    <span class="section-title">Upload Project</span>
+                </div>
+                <div class="drop-card" onclick="document.getElementById('zipInput').click()">
+                    <i class="fa-solid fa-file-zipper"></i>
+                    <p style="font-size: 0.88rem; font-weight: 700; color: #fff;">Drag or Upload ZIP</p>
+                    <span style="font-size: 0.75rem; color: var(--text-muted);">Extracts instantly in memory</span>
+                    <input type="file" id="zipInput" accept=".zip" style="display:none" onchange="loadZipFile(event)">
+                </div>
+            </div>
+
+            <div>
+                <div class="section-header">
+                    <span class="section-title">Project Explorer</span>
+                    <button class="btn btn-outline" style="padding: 4px 8px; font-size: 0.7rem;" onclick="clearAllFiles()"><i class="fa-solid fa-trash"></i> Clear</button>
+                </div>
+                <ul class="file-tree" id="fileTree">
+                    <li style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 12px;">No ZIP Archive Loaded</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Main Panel -->
+        <div class="main-panel">
+            <div class="tab-bar">
+                <button class="tab-btn active" onclick="switchTab(event, 'editor-tab')"><i class="fa-solid fa-code"></i> Code Editor</button>
+                <button class="tab-btn" onclick="switchTab(event, 'web-tab')"><i class="fa-solid fa-desktop"></i> Live Preview</button>
+                <button class="tab-btn" onclick="switchTab(event, 'poll-tab')"><i class="fa-solid fa-square-poll-vertical"></i> Telegram Vote / Poll Engine</button>
+                <button class="tab-btn" onclick="switchTab(event, 'bot-tab')"><i class="fa-solid fa-robot"></i> Telegram Auto-Reply Bot</button>
+            </div>
+
+            <div class="content-area">
+                
+                <!-- Tab 1: Editor -->
+                <div id="editor-tab" class="tab-content active">
+                    <div class="editor-actions">
+                        <span id="currentFileName" style="font-size: 0.85rem; font-weight: 600; color: var(--primary);"><i class="fa-regular fa-file"></i> No file selected</span>
+                        <div style="display: flex; gap: 8px;">
+                            <button class="btn btn-outline" onclick="saveActiveFile()"><i class="fa-solid fa-floppy-disk"></i> Save Code Changes</button>
+                        </div>
+                    </div>
+                    <div id="editor">// Select a file from the explorer sidebar to view or edit code</div>
+                </div>
+
+                <!-- Tab 2: Web Preview -->
+                <div id="web-tab" class="tab-content">
+                    <iframe id="webFrame"></iframe>
+                </div>
+
+                <!-- Tab 3: Telegram Poll / Vote Engine -->
+                <div id="poll-tab" class="tab-content">
+                    <div class="dashboard-container">
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title"><i class="fa-solid fa-vote-nay" style="color: var(--primary);"></i> Create & Send Telegram Poll / Vote</div>
+                            </div>
+
+                            <div class="input-group">
+                                <label>Bot API Token</label>
+                                <input type="text" id="pollBotToken" placeholder="123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ">
+                            </div>
+
+                            <div class="input-group">
+                                <label>Target Chat ID or Channel Username (e.g., @mychannel or -1001234567)</label>
+                                <input type="text" id="pollChatId" placeholder="@yourchannelname">
+                            </div>
+
+                            <div class="input-group">
+                                <label>Poll Question / Title</label>
+                                <input type="text" id="pollQuestion" placeholder="আপনার পছন্দের প্রোগ্রামিং ল্যাঙ্গুয়েজ কোনটি?">
+                            </div>
+
+                            <div class="input-group">
+                                <label>Poll Options (At least 2 options required)</label>
+                                <div id="pollOptionsContainer">
+                                    <div class="poll-option-row">
+                                        <input type="text" class="poll-option-input" placeholder="Option 1 (e.g. Python)">
+                                    </div>
+                                    <div class="poll-option-row">
+                                        <input type="text" class="poll-option-input" placeholder="Option 2 (e.g. JavaScript)">
+                                    </div>
+                                </div>
+                                <button class="btn btn-outline" style="margin-top: 8px;" onclick="addPollOption()"><i class="fa-solid fa-plus"></i> Add Option</button>
+                            </div>
+
+                            <button class="btn btn-green" onclick="sendTelegramPoll()"><i class="fa-solid fa-paper-plane"></i> Publish Poll / Vote</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 4: Telegram Bot Control -->
+                <div id="bot-tab" class="tab-content">
+                    <div class="dashboard-container">
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title"><i class="fa-solid fa-robot" style="color: var(--primary);"></i> Client-Side Auto Response Bot</div>
+                                <span id="botStatus" style="font-size: 0.75rem; padding: 4px 10px; border-radius: 12px; background: rgba(244, 63, 94, 0.2); color: var(--accent-red); font-weight: 700;">OFFLINE</span>
+                            </div>
+
+                            <div class="input-group">
+                                <label>Bot Token</label>
+                                <input type="text" id="botToken" placeholder="123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ">
+                            </div>
+
+                            <div class="input-group">
+                                <label>Auto-Reply Rules (JSON)</label>
+                                <textarea id="botRules" rows="3">
+{
+  "/start": "Welcome! Bot is running live from Cloud Workspace.",
+  "hello": "Hi there! How can I help you today?"
+}
+                                </textarea>
+                            </div>
+
+                            <div style="display: flex; gap: 10px;">
+                                <button class="btn btn-green" onclick="startBot()"><i class="fa-solid fa-play"></i> Start Bot Polling</button>
+                                <button class="btn btn-red" onclick="stopBot()"><i class="fa-solid fa-stop"></i> Stop Process</button>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title"><i class="fa-solid fa-terminal"></i> Console Log</div>
+                            </div>
+                            <div class="terminal-log" id="botTerminal">> Waiting for bot activation...</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Ace Editor Setup
+        const editor = ace.edit("editor");
+        editor.setTheme("ace/theme/one_dark");
+        editor.session.setMode("ace/mode/javascript");
+        editor.setFontSize(14);
+
+        let projectFiles = {};
+        let currentActiveFile = null;
+        let activeBotInterval = null;
+        let lastUpdateId = 0;
+
+        // Tab System
+        function switchTab(evt, tabId) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            evt.currentTarget.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        // ZIP Extraction & Explorer Engine
+        async function loadZipFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const zip = new JSZip();
+            const contents = await zip.loadAsync(file);
+            projectFiles = {};
+            
+            for (let filename in contents.files) {
+                if (!contents.files[filename].dir) {
+                    projectFiles[filename] = await contents.files[filename].async('string');
+                }
+            }
+
+            saveAndRenderFiles();
+        }
+
+        // Render Explorer UI with Delete Buttons
+        function renderFileTree() {
+            const fileTree = document.getElementById('fileTree');
+            fileTree.innerHTML = '';
+
+            const fileKeys = Object.keys(projectFiles);
+
+            if (fileKeys.length === 0) {
+                fileTree.innerHTML = `<li style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 12px;">No ZIP Archive Loaded</li>`;
+                editor.setValue("// Select a file from the explorer sidebar to view or edit code", -1);
+                document.getElementById('currentFileName').innerHTML = `<i class="fa-regular fa-file"></i> No file selected`;
+                return;
+            }
+
+            fileKeys.forEach(filename => {
+                const li = document.createElement('li');
+                li.className = `file-item ${currentActiveFile === filename ? 'active' : ''}`;
+                
+                li.innerHTML = `
+                    <div class="file-info" onclick="openFileInEditor('${filename}')">
+                        <i class="fa-regular fa-file-code" style="color: var(--primary);"></i>
+                        <span>${filename}</span>
+                    </div>
+                    <i class="fa-solid fa-trash-can btn-remove" title="Remove File" onclick="removeSingleFile(event, '${filename}')"></i>
+                `;
+                fileTree.appendChild(li);
+            });
+
+            // Update Web Preview if index.html exists
+            if (projectFiles['index.html']) {
+                document.getElementById('webFrame').srcdoc = projectFiles['index.html'];
+            }
+        }
+
+        // File Operations (Remove/Open/Save)
+        function openFileInEditor(filename) {
+            currentActiveFile = filename;
+            renderFileTree();
+
+            const content = projectFiles[filename];
+            editor.setValue(content, -1);
+            document.getElementById('currentFileName').innerHTML = `<i class="fa-regular fa-file-code"></i> Editing: ${filename}`;
+
+            if (filename.endsWith('.html')) editor.session.setMode("ace/mode/html");
+            else if (filename.endsWith('.css')) editor.session.setMode("ace/mode/css");
+            else if (filename.endsWith('.js')) editor.session.setMode("ace/mode/javascript");
+            else if (filename.endsWith('.py')) editor.session.setMode("ace/mode/python");
+            else if (filename.endsWith('.json')) editor.session.setMode("ace/mode/json");
+        }
+
+        function removeSingleFile(event, filename) {
+            event.stopPropagation();
+            if (confirm(`আপনি কি সত্যিই "${filename}" ফাইলটি রিমুভ করতে চান?`)) {
+                delete projectFiles[filename];
+                if (currentActiveFile === filename) currentActiveFile = null;
+                saveAndRenderFiles();
+            }
+        }
+
+        function clearAllFiles() {
+            if (confirm("আপনি কি সমস্ত আপলোড করা কোড মুছে ফেলতে চান?")) {
+                projectFiles = {};
+                currentActiveFile = null;
+                saveAndRenderFiles();
+            }
+        }
+
+        function saveActiveFile() {
+            if (!currentActiveFile) return alert("কোনো ফাইল সিলেক্ট করা নেই!");
+            projectFiles[currentActiveFile] = editor.getValue();
+            saveAndRenderFiles();
+            alert(`"${currentActiveFile}" সফলভাবে সেভ করা হয়েছে!`);
+        }
+
+        function saveAndRenderFiles() {
+            localStorage.setItem('cached_hub_project', JSON.stringify(projectFiles));
+            renderFileTree();
+        }
+
+        // Telegram Poll System
+        function addPollOption() {
+            const container = document.getElementById('pollOptionsContainer');
+            const div = document.createElement('div');
+            div.className = 'poll-option-row';
+            div.innerHTML = `<input type="text" class="poll-option-input" placeholder="Option ${container.children.length + 1}">`;
+            container.appendChild(div);
+        }
+
+        async function sendTelegramPoll() {
+            const token = document.getElementById('pollBotToken').value.trim();
+            const chatId = document.getElementById('pollChatId').value.trim();
+            const question = document.getElementById('pollQuestion').value.trim();
+
+            const optionInputs = document.querySelectorAll('.poll-option-input');
+            const options = Array.from(optionInputs).map(i => i.value.trim()).filter(v => v.length > 0);
+
+            if (!token || !chatId || !question || options.length < 2) {
+                return alert("দয়া করে Bot Token, Chat ID, Question এবং কমপক্ষে ২টি Option দিন!");
+            }
+
+            try {
+                const res = await fetch(`https://api.telegram.org/bot${token}/sendPoll`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: chatId,
+                        question: question,
+                        options: options,
+                        is_anonymous: false
+                    })
+                });
+
+                const data = await res.json();
+                if (data.ok) {
+                    alert("ভোট / Poll সফলভাবে টেলিগ্রামে পোস্ট করা হয়েছে!");
+                } else {
+                    alert("Error: " + data.description);
+                }
+            } catch(e) {
+                alert("নেটওয়ার্ক সংযোগ বা বট এপিআই-তে সমস্যা দেখা দিয়েছে!");
+            }
+        }
+
+        // Telegram Auto Reply Engine
+        function logBot(msg) {
+            const logBox = document.getElementById('botTerminal');
+            logBox.innerHTML += `<br>[${new Date().toLocaleTimeString()}] ${msg}`;
+            logBox.scrollTop = logBox.scrollHeight;
+        }
+
+        async function startBot() {
+            const token = document.getElementById('botToken').value.trim();
+            if(!token) return alert("Bot API Token দিন!");
+
+            try {
+                const res = await fetch(`https://api.telegram.org/bot${token}/getMe`);
+                const data = await res.json();
+
+                if (data.ok) {
+                    document.getElementById('botStatus').style.background = 'rgba(16, 185, 129, 0.2)';
+                    document.getElementById('botStatus').style.color = 'var(--accent-green)';
+                    document.getElementById('botStatus').innerText = `ONLINE (@${data.result.username})`;
+                    logBot(`Bot Connected: @${data.result.username}`);
+
+                    if (activeBotInterval) clearInterval(activeBotInterval);
+                    activeBotInterval = setInterval(() => pollBotUpdates(token), 2500);
+                } else {
+                    alert("Invalid Bot Token!");
+                }
+            } catch(e) { alert("Network Connection Error!"); }
+        }
+
+        function stopBot() {
+            if (activeBotInterval) clearInterval(activeBotInterval);
+            document.getElementById('botStatus').style.background = 'rgba(244, 63, 94, 0.2)';
+            document.getElementById('botStatus').style.color = 'var(--accent-red)';
+            document.getElementById('botStatus').innerText = 'OFFLINE';
+            logBot("Bot service stopped.");
+        }
+
+        async function pollBotUpdates(token) {
+            try {
+                const res = await fetch(`https://api.telegram.org/bot${token}/getUpdates?offset=${lastUpdateId + 1}`);
+                const data = await res.json();
+
+                if (data.ok && data.result.length > 0) {
+                    let rules = {};
+                    try { rules = JSON.parse(document.getElementById('botRules').value); } catch(e){}
+
+                    data.result.forEach(update => {
+                        lastUpdateId = update.update_id;
+                        if (update.message && update.message.text) {
+                            const text = update.message.text.trim();
+                            const chatId = update.message.chat.id;
+                            logBot(`Received: "${text}"`);
+
+                            let replyText = rules[text] || `Auto-Reply: Custom action not defined.`;
+                            sendBotReply(token, chatId, replyText);
+                        }
+                    });
+                }
+            } catch(e) {}
+        }
+
+        async function sendBotReply(token, chatId, text) {
+            await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ chat_id: chatId, text: text })
+            });
+            logBot(`Replied: "${text}"`);
+        }
+
+        // On Load Page State Restore
+        window.onload = function() {
+            const savedData = localStorage.getItem('cached_hub_project');
+            if (savedData) {
+                projectFiles = JSON.parse(savedData);
+                renderFileTree();
+            }
+        }
+    </script>
+</body>
+</html>
